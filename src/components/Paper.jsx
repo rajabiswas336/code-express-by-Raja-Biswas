@@ -133,7 +133,7 @@ export default function Paper({ ops, steps, index, ms }) {
     const ctx = canvas.current.getContext('2d')
     const from = shown.current
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (goal <= from || ms < 120 || calm || goal - from > 800) {
+    if (goal <= from || ms < 60 || calm || goal - from > 800) {
       shown.current = goal
       paint(ctx, size, area, ops, goal)
       return undefined

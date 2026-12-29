@@ -15,15 +15,15 @@ function Question({ onAnswer }) {
 }
 
 // The driver explains what is happening, one stop at a time.
-export default function Narrator({ state, step, error, rushing, onAnswer, asking, thinking, cheering }) {
+export default function Narrator({ state, step, error, rushing, onAnswer, asking, thinking, checking, cheering }) {
   let mood = 'happy'
   let text = 'Write some code, then press **Go!** I will drive through it line by line.'
   if (state === 'loading') text = 'Warming up the engine. This takes a moment the first time.'
   if (state === 'broken') text = 'The engine did not start. Check the internet and load this page again.'
   if (thinking) text = 'Python is thinking hard about this one. Hold on!'
-  if (step) text = step.say
+  if (step) text = checking ? step.check.q : step.say
   if (rushing) text = 'Full steam ahead! Press pause to look around.'
-  if (asking) mood = 'ask'
+  if (asking || checking) mood = 'ask'
   if (cheering) mood = 'win'
   const problem = error && (!step || step.k === 'error') ? error : null
   if (problem) { text = problem.say; mood = 'oops' }
@@ -38,10 +38,11 @@ export default function Narrator({ state, step, error, rushing, onAnswer, asking
           {problem && <p className="hint"><Rich text={problem.hint} /></p>}
           {problem?.python && <p className="python-says">Python calls this: <code>{problem.python}</code></p>}
           {step?.math && !rushing && !problem && (
-            <p className="math" key={step.math.join()}>
-              {step.math.map((part, i) => (
-                <span key={i} className="math-part">{i > 0 && <span className="math-arrow" aria-label="becomes">→</span>}<code className={i === step.math.length - 1 ? 'is-answer' : undefined}>{part}</code></span>
+            <p className="math" key={step.math.slice(0, -1).join()}>
+              {(checking ? step.math.slice(0, -1) : step.math).map((part, i) => (
+                <span key={i} className="math-part">{i > 0 && <span className="math-arrow" aria-label="becomes">→</span>}<code className={i < step.math.length - 1 ? undefined : step.check ? `is-answer is-${step.res}` : 'is-answer'}>{part}</code></span>
               ))}
+              {checking && <span className="math-part"><span className="math-arrow" aria-hidden="true">→</span><code className="is-question">?</code></span>}
             </p>
           )}
           {asking && <Question key={step.n + step.out} onAnswer={onAnswer} />}

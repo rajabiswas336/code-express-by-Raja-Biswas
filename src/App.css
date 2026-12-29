@@ -56,6 +56,10 @@ code, kbd { font-family: var(--code); }
 /* ---------- page */
 .app { height: 100dvh; min-height: 640px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; padding: 12px 16px; }
 .top { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
+/* The logo keeps its own colours, so it sits on white in every world. */
+.giast { display: block; background: #fff; border-radius: 12px; }
+.top .giast { height: 54px; width: auto; padding: 5px 9px; margin: -4px 0; }
+.grown-ups .giast { width: 260px; height: auto; padding: 12px 16px; }
 .top h1 { display: flex; align-items: center; gap: 10px; font: 400 30px/1 var(--big); color: var(--on-sky); }
 .top :focus-visible { outline-color: var(--on-sky); }
 .logo-dark { fill: var(--on-sky); }
@@ -171,10 +175,15 @@ main { display: grid; grid-template-columns: minmax(340px, 36fr) minmax(0, 64fr)
 .math { display: flex; flex-wrap: wrap; gap: 4px 0; margin-top: 6px; align-items: center; }
 .math code { background: #e6eef7; border-radius: 8px; padding: 2px 10px; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .math .is-answer { background: var(--yellow); }
+.math .is-yes { background: var(--green); color: #fff; }
+.math .is-no { background: var(--red); color: #fff; }
+.math .is-question { background: var(--yellow); animation: ask .5s infinite alternate; }
+@keyframes ask { from { transform: scale(.85); } }
 .math-arrow { padding: 0 9px; color: var(--soft); }
 .math-part { animation: turn .35s backwards; }
 .math-part:nth-child(2) { animation-delay: .15s; }
 .math-part:nth-child(3) { animation-delay: .4s; }
+.math-part:has(.is-yes, .is-no) { animation-delay: 0s; }
 @keyframes turn { from { opacity: 0; transform: translateX(-8px); } }
 .question { display: flex; gap: 10px; margin-top: 8px; max-width: 480px; }
 .question input, .save input { flex: 1; min-width: 0; border: 2px solid var(--ink); border-radius: 12px; padding: 6px 14px; background: #fff; min-height: 44px; font-size: 18px; }
@@ -262,6 +271,24 @@ main { display: grid; grid-template-columns: minmax(340px, 36fr) minmax(0, 64fr)
 .is-oops .sign-edge { fill: var(--red-deep); opacity: 1; }
 .is-oops .station text, .station.is-oops text { fill: #fff; }
 .station.is-oops .tile { color: var(--red-deep); }
+.signal path { stroke: #4a5876; stroke-width: 4; }
+.signal rect { fill: #1b2436; stroke: #fff; stroke-width: 1.500; }
+.signal-no { fill: #6b2f2a; }
+.signal-yes { fill: #23502f; }
+.signal.is-no .signal-no { fill: #ff5a43; stroke: #ffd2cb; stroke-width: 2; }
+.signal.is-yes .signal-yes { fill: #3fd96f; stroke: #d3ffe0; stroke-width: 2; }
+.signal.is-wait circle { fill: var(--yellow); animation: flicker .5s calc(var(--drive) * .8) steps(1) infinite; }
+.signal.is-wait .signal-yes { animation-name: flicker-back; }
+@keyframes flicker { 50% { fill: #4a4230; } }
+@keyframes flicker-back { 0% { fill: #4a4230; } 50% { fill: var(--yellow); } }
+
+/* the way the train is about to go */
+.way polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.way { animation: way-in .3s backwards; }
+.way-glow { stroke: #ffe45c; stroke-width: 25; opacity: .72; }
+.way-dots { stroke: #fff; stroke-width: 7; stroke-dasharray: .1 16; animation: way .5s linear infinite; }
+@keyframes way { to { stroke-dashoffset: -16.1; } }
+@keyframes way-in { from { opacity: 0; } }
 .round rect { fill: var(--navy); }
 .station .round text { fill: #fff; font: 700 12.500px var(--words); }
 .pill rect { fill: #fff; stroke: var(--ink); stroke-width: 2.500; }
@@ -274,6 +301,55 @@ main { display: grid; grid-template-columns: minmax(340px, 36fr) minmax(0, 64fr)
 .paper { background: #fff; border-radius: 16px; overflow: hidden; position: relative; min-height: 0; min-width: 0; }
 .paper canvas { position: absolute; inset: 0; }
 .paper .nothing { position: absolute; z-index: 1; inset: auto 0 16px; text-align: center; }
+
+/* ---------- the signal that checks a condition */
+.check { position: absolute; left: 0; top: 0; z-index: 2; display: flex; background: #fff; border: 4px solid var(--yellow-deep); border-radius: 16px; box-shadow: 0 5px 0 rgb(23 32 58 / .3); pointer-events: none; color: var(--text); animation: card-in .3s backwards; }
+.check.is-late { animation-delay: calc(var(--drive) * .8); }
+@keyframes card-in { from { opacity: 0; } }
+.check.is-true { border-color: var(--green); }
+.check.is-false { border-color: var(--red); }
+.check-signal { display: grid; align-content: center; gap: 7px; background: #1b2436; border-radius: 11px 0 0 11px; padding: 8px; }
+.check-signal i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 700 19px/1 var(--words); color: transparent; background: #6b2f2a; }
+.check-signal .is-green { background: #23502f; }
+.is-checking .check-signal i { background: var(--yellow); animation: light .5s steps(1) infinite; }
+.is-checking .check-signal .is-green { animation-name: light-back; }
+@keyframes light { 50% { background: #4a4230; } }
+@keyframes light-back { 0% { background: #4a4230; } 50% { background: var(--yellow); } }
+.is-false .check-signal .is-red { background: #f0452f; color: #fff; box-shadow: 0 0 0 4px rgb(255 120 100 / .45); }
+.is-true .check-signal .is-green { background: #22a44d; color: #fff; box-shadow: 0 0 0 4px rgb(100 230 140 / .45); }
+.check-words { padding: 7px 14px 6px; text-align: center; min-width: 150px; }
+.check-parts { position: relative; }
+.check-part { display: flex; justify-content: center; align-items: flex-start; gap: 12px; }
+.check-side { display: grid; justify-items: center; gap: 3px; min-width: 40px; }
+.check-from { font: 600 13px/1.3 var(--code); color: var(--soft); white-space: pre; }
+.check-value { font: 700 23px/1.2 var(--code); color: #1550ab; white-space: nowrap; }
+.check-side .beads { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; width: 72px; }
+.check-side .beads i { width: 11px; height: 11px; }
+.check-bar { width: 78px; height: 12px; border-radius: 6px; background: #e6eef7; overflow: hidden; }
+.check-bar i { display: block; height: 100%; border-radius: 6px; background: var(--blue); }
+.check-op { display: grid; justify-items: center; align-self: center; color: var(--ink); }
+.check-op b { font: 700 23px/1.1 var(--code); white-space: nowrap; }
+.check-op small { font-size: 12.500px; line-height: 1.2; white-space: nowrap; }
+.is-checking .check-op b { animation: ask .5s infinite alternate; }
+.is-many .check-part { align-items: center; justify-content: flex-start; gap: 8px; }
+.is-many .check-side { display: flex; gap: 5px; min-width: 0; align-items: baseline; }
+.is-many .check-value, .is-many .check-op b { font-size: 18px; }
+.is-many .check-op small { display: none; }
+.check-join { display: block; font: 700 14px/1.3 var(--words); color: var(--soft); text-align: left; }
+.check-mark { margin-left: auto; min-width: 26px; padding: 0 6px; border-radius: 8px; font: 700 15px/1.6 var(--words); background: var(--yellow); }
+.check-mark.is-true { background: var(--green); color: #fff; }
+.check-mark.is-false { background: var(--red); color: #fff; }
+.check-mark.is-skipped { background: #e6eef7; color: var(--soft); }
+.check-glass { position: absolute; left: 0; top: 50%; margin-top: -14px; display: none; }
+.is-checking .check-glass { display: block; animation: search .9s ease-in-out infinite alternate; }
+@keyframes search { from { left: -6px; transform: translateY(-5px); } 50% { transform: translateY(6px); } to { left: calc(100% - 32px); transform: translateY(-5px); } }
+.check-answer { font: 400 24px/1.3 var(--big); margin-top: 3px; color: #7a5200; }
+.is-true .check-answer { color: var(--green); animation: verdict .4s cubic-bezier(.2, 1.5, .4, 1); }
+.is-false .check-answer { color: var(--red); animation: verdict .4s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes verdict { from { transform: scale(2.1); opacity: 0; } }
+.dots i { font-style: normal; animation: blink .5s infinite alternate; }
+.dots i:nth-child(2) { animation-delay: .17s; }
+.dots i:nth-child(3) { animation-delay: .34s; }
 
 /* ---------- boxes */
 .panel-body { flex: 1; overflow: auto; padding: 4px 16px 14px; }
@@ -429,6 +505,13 @@ kbd { background: #fff; border: 1px solid #b8c6d8; border-radius: 6px; padding: 
 .spark.is-list { background: #d2674f; }
 
 /* ---------- narrower or shorter windows scroll instead of squeezing */
+/* keep the top row on one line on a laptop */
+@media (max-width: 1370px) { .top .logo-mark { display: none; } }
+@media (max-width: 1300px) {
+  .top { column-gap: 10px; }
+  .top h1 { font-size: 26px; }
+  .top .button { padding-inline: 11px; }
+}
 @media (max-width: 1000px), (max-height: 640px) {
   .app { height: auto; }
   main { grid-template-columns: minmax(0, 1fr); }

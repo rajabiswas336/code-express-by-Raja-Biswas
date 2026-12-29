@@ -49,6 +49,8 @@ const SOUNDS = {
   chuff: () => puff(),
   pop: () => { tone(440, 0, 0.09, 0.05, 'triangle'); tone(660, 0.05, 0.12, 0.05, 'triangle') },
   ding: () => { tone(1046, 0, 0.35, 0.06); tone(1568, 0.05, 0.35, 0.04) },
+  yes: () => { tone(659, 0, 0.16, 0.06, 'triangle'); tone(988, 0.12, 0.3, 0.06, 'triangle') },
+  no: () => { tone(440, 0, 0.18, 0.06, 'triangle'); tone(349, 0.15, 0.3, 0.06, 'triangle') },
   ask: () => { tone(523, 0, 0.18); tone(784, 0.14, 0.3) },
   oops: () => { tone(294, 0, 0.25, 0.07, 'triangle'); tone(220, 0.2, 0.45, 0.07, 'triangle') },
   win: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.11, 0.4, 0.07, 'triangle')) },

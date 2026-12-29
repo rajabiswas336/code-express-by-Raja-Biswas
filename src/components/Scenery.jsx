@@ -285,7 +285,7 @@ function plant(track, world) {
       busy.push([p.x - 18, p.y - 18, p.x + 18, p.y + 18])
     }
   })
-  track.stations.forEach((s) => busy.push([s.x - (s.kind === 'start' || s.kind === 'end' ? 88 : 18), s.y - 34, s.x + SIGN_LEFT + signWidth(s.code) + 14, s.y + 28]))
+  track.stations.forEach((s) => busy.push([s.x - (s.kind === 'start' || s.kind === 'end' ? 88 : s.kind === 'check' || s.kind === 'loop' ? 40 : 18), s.y - 34, s.x + SIGN_LEFT + signWidth(s.code) + 14, s.y + 28]))
 
   let seed = 11
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }

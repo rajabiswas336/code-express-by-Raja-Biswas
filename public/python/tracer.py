@@ -8,6 +8,7 @@ import ast
 import copy
 import difflib
 import json
+import operator
 import random
 import re
 import sys
@@ -330,6 +331,86 @@ def fill(expr, env):
         return ast.unparse(expr)
 
 
+SUMS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+        ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod}
+SIGNS = {ast.Gt: ">", ast.Lt: "<", ast.Eq: "==", ast.NotEq: "!=", ast.GtE: ">=", ast.LtE: "<=", ast.In: "in", ast.NotIn: "not in"}
+TESTS = {ast.Gt: operator.gt, ast.Lt: operator.lt, ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.GtE: operator.ge,
+         ast.LtE: operator.le, ast.In: lambda a, b: a in b, ast.NotIn: lambda a, b: a not in b}
+BOXES = (list, tuple, set, dict)
+
+
+def work_out(node, env):
+    """The value of a simple expression. Anything that might run the child's own code again is refused."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Name):
+        value = env[node.id]
+        if type(value) in SIMPLE or value is None or type(value) in BOXES and all(type(item) in SIMPLE for item in value):
+            return value
+    if isinstance(node, ast.BinOp):
+        left, right = work_out(node.left, env), work_out(node.right, env)
+        if type(left) in (int, float) and type(right) in (int, float):
+            return SUMS[type(node.op)](left, right)
+    if isinstance(node, ast.UnaryOp):
+        value = work_out(node.operand, env)
+        if isinstance(node.op, ast.Not):
+            return not value
+        if isinstance(node.op, ast.USub) and type(value) in (int, float):
+            return -value
+    if isinstance(node, ast.Compare) and len(node.ops) == 1:
+        return TESTS[type(node.ops[0])](work_out(node.left, env), work_out(node.comparators[0], env))
+    if isinstance(node, ast.Subscript):
+        box, key = work_out(node.value, env), work_out(node.slice, env)
+        if type(box[key]) in SIMPLE:
+            return box[key]
+    if isinstance(node, ast.Call) and not node.keywords:
+        if isinstance(node.func, ast.Name) and node.func.id == "len" and "len" not in env and len(node.args) == 1:
+            return len(work_out(node.args[0], env))
+        if isinstance(node.func, ast.Attribute) and node.func.attr in ("lower", "upper", "strip") and not node.args:
+            value = work_out(node.func.value, env)
+            if type(value) is str:
+                return getattr(value, node.func.attr)()
+    raise ValueError("too tricky to work out twice")
+
+
+def compare_part(test, env, yes):
+    """One question for the signal to show: what is on each side, where it came from, and is it true?"""
+    def side(name, expr):
+        try:
+            value = show(work_out(expr, env), 40)
+        except Exception:
+            value = fill(expr, env)
+        part[name] = short(value, 14)
+        if not isinstance(expr, ast.Constant) and ast.unparse(expr) != value:
+            part[name + "from"] = short(ast.unparse(expr), 16)
+
+    part = {"ok": yes}
+    if isinstance(test, ast.Compare) and len(test.ops) == 1 and type(test.ops[0]) in SIGNS:
+        part["op"], part["words"] = SIGNS[type(test.ops[0])], COMPARE_WORDS[type(test.ops[0])]
+        side("l", test.left)
+        side("r", test.comparators[0])
+        return part
+    part["l"] = short(fill(test, env), 30)
+    if ast.unparse(test) != part["l"]:
+        part["lfrom"] = short(ast.unparse(test), 30)
+    return part
+
+
+def compare_parts(test, env, yes):
+    """`a > 1 and b > 2` is two questions. Python skips the second one if the first has settled it."""
+    if isinstance(test, ast.BoolOp) and len(test.values) <= 3:
+        both, parts, settled = isinstance(test.op, ast.And), [], False
+        try:
+            for value in test.values:
+                ok = None if settled else bool(work_out(value, env))
+                parts.append(compare_part(value, env, ok))
+                settled = settled or ok is not both
+            return {"join": "and" if both else "or", "parts": parts}
+        except Exception:
+            pass
+    return {"parts": [compare_part(test, env, yes)]}
+
+
 def math_expr(node):
     """The part of a line worth showing as a sum: `n > 0` -> `3 > 0` -> `True`."""
     if isinstance(node, (ast.If, ast.While)):
@@ -492,7 +573,9 @@ class Ride:
         if loop:
             self.count_round(cur, step, node, yes)
         if isinstance(test, ast.Name) and test.id == "_always_":
-            return "**while True** always goes round again. Only **break** can stop it."
+            question = "Is **True** true?"
+            step["check"] = {"q": question, "parts": [{"ok": True, "l": "True"}]}
+            return question + " Always! Round we go, until **break** stops the loop."
         chain = equation(cur["src"], cur["filled"], "True" if yes else "False")
         if chain:
             step["math"] = chain
@@ -500,6 +583,7 @@ class Ride:
         if isinstance(test, ast.Compare) and len(test.ops) == 1 and cur["filled"] is not None:
             left, right = short(fill(test.left, env), 24), short(fill(test.comparators[0], env), 24)
             question = "Is %s %s %s?" % (left, COMPARE_WORDS.get(type(test.ops[0]), "the same thing as"), right)
+        step["check"] = {"q": question, **compare_parts(test, env, yes)}
         if loop:
             return question + (" Yes! Go round the loop." if yes else " No. Leave the loop.")
         if yes:

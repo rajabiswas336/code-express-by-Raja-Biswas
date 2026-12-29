@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { SIGN_HEIGHT, SIGN_LEFT, layTrack, lengthOf, pointAt, railsOf, signText, signWidth } from '../lib/layout.js'
 import { worldOf } from '../lib/worlds.js'
+import Check from './Check.jsx'
 import { Icon, shapeOf } from './icons.jsx'
 import Scenery from './Scenery.jsx'
 import { Weather } from './Weather.jsx'
@@ -40,13 +41,19 @@ function Depot({ y, last }) {
   )
 }
 
-function Station({ station, state, round }) {
+function Station({ station, state, round, light }) {
   const { x, y, act, code, kind } = station
   const width = signWidth(code)
   const badge = round > 0 ? `round ${round}` : ''
   return (
     <g className={`station is-${state} kind-${kind}`} transform={`translate(${x} ${y})`}>
       <path className="post" d={`M0 0H${SIGN_LEFT + 6}`} />
+      {(kind === 'check' || kind === 'loop') && (
+        <g className={`signal is-${light}`} transform="translate(-26 0)">
+          <path d="M0 14v8" /><rect x="-8" y="-17" width="16" height="32" rx="7" />
+          <circle cy="-8" r="5" className="signal-no" /><circle cy="6" r="5" className="signal-yes" />
+        </g>
+      )}
       {(state === 'now' || state === 'oops') && <circle className="pulse" r="9" />}
       <circle className="lamp" r="8" />
       <g className="sign">
@@ -66,7 +73,8 @@ function Station({ station, state, round }) {
   )
 }
 
-export default function TrackMap({ map, steps, index, time, world }) {
+// `checking`: the signal is still comparing. `deciding`: the train does not know yet which way to go.
+export default function TrackMap({ map, steps, index, time, world, checking, deciding, rushing }) {
   const track = useMemo(() => layTrack(map), [map])
   const step = steps?.[index]
   const [view, setView] = useState({ w: 800, h: 500 })
@@ -78,6 +86,7 @@ export default function TrackMap({ map, steps, index, time, world }) {
   const puffed = useRef(0)
   const camera = useRef(null)
   const drag = useRef(null)
+  const card = useRef(null)
   const shown = useRef({ steps: null, index: -1 })
   const place = useRef({ x: 0, y: 0 })
 
@@ -121,8 +130,28 @@ export default function TrackMap({ map, steps, index, time, world }) {
     return { x: hold(place.current.x + 90, x1, x2, view.w), y: hold(place.current.y + 30, y1, y2 + 56 / s, view.h), s }
   }
 
+  // Keep the signal card next to its sign: on the right if it fits, else above, else on the left.
+  const pin = (cam) => {
+    const spot = track.byId.get(step?.n)
+    if (!card.current || !spot || !cam) return
+    const { offsetWidth: w, offsetHeight: h, style } = card.current
+    const within = (value, most) => Math.max(8, Math.min(most - 8, value))
+    const x = view.w / 2 + (spot.x - cam.x) * cam.s
+    const y = view.h / 2 + (spot.y - cam.y) * cam.s
+    const right = x + (SIGN_LEFT + signWidth(spot.code) + (spot.kind === 'loop' ? 32 : 14)) * cam.s
+    const above = y - (SIGN_HEIGHT / 2 + 12) * cam.s - h
+    let left = within(x + 12, view.w - w)
+    let top = within(above, view.h - h)
+    if (right + w + 8 <= view.w || above < 8) {
+      left = right + w + 8 <= view.w ? right : x - 52 * cam.s - w >= 8 ? x - 52 * cam.s - w : left
+      if (left === right || left < x - w) top = within(y + 30 - h, view.h - h)
+    }
+    style.transform = `translate(${left}px, ${top}px)`
+  }
+
   const look = (cam) => {
     camera.current = cam
+    pin(cam)
     ground.current.setAttribute('transform', `translate(${view.w / 2} ${view.h / 2}) scale(${cam.s}) translate(${-cam.x} ${-cam.y})`)
   }
 
@@ -162,7 +191,7 @@ export default function TrackMap({ map, steps, index, time, world }) {
     shown.current = { steps, index }
     const from = same ? before.index : -1
     const at = steps ? index : -1
-    const quick = still() || time < 90 || (steps && Math.abs(at - from) !== 1) || !steps || at === from
+    const quick = still() || time < 60 || (steps && Math.abs(at - from) !== 1) || !steps || at === from
     const rest = behind(at)
     if (quick) {
       drive(rest, lengthOf(rest))
@@ -208,6 +237,8 @@ export default function TrackMap({ map, steps, index, time, world }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track, steps, index, view, follow, fit])
 
+  useEffect(() => { pin(camera.current) })
+
   // Smoke comes out of the chimney, which sits a little way in front of the middle of the engine.
   const smoke = () => {
     const puff = puffs.current[puffed.current]
@@ -247,11 +278,14 @@ export default function TrackMap({ map, steps, index, time, world }) {
     if (!list) return 0
     let round = 0
     for (const [i, r] of list) {
-      if (i > index) break
+      if (i > index || (i === index && deciding)) break
       round = r
     }
     return round
   }
+  const lightOf = (id) => (step?.n !== id || !step.res ? 'off' : deciding ? 'wait' : step.res)
+  // Once the answer is in, light up the way the train will go.
+  const way = step?.res && !deciding && !rushing && steps[index + 1] ? track.route(step.n, steps[index + 1].n) : null
   const stateOf = (id) => {
     if (step?.n === id) return step.k === 'error' || step.k === 'oops' ? 'oops' : 'now'
     return history.first.has(id) && history.first.get(id) <= index ? 'done' : 'new'
@@ -264,6 +298,7 @@ export default function TrackMap({ map, steps, index, time, world }) {
         <g ref={ground}>
           <Scenery track={track} world={worldOf(world)} />
           <Rails track={track} />
+          {way && <g className={`way is-${step.res}`} key={index}><polyline points={way.join(' ')} className="way-glow" /><polyline points={way.join(' ')} className="way-dots" /></g>}
           {track.stations.map((s) => (s.kind === 'start' || s.kind === 'end') && <Depot key={s.id} y={s.y} last={s.kind === 'end'} />)}
           {track.tunnels.map((t, i) => (
             <g key={i} transform={`translate(${t.x} ${t.y})${t.entry ? '' : ' rotate(180)'}`} className="tunnel">
@@ -272,12 +307,12 @@ export default function TrackMap({ map, steps, index, time, world }) {
             </g>
           ))}
           {track.pills.map((p, i) => (
-            <g key={i} transform={`translate(${p.x} ${p.y})`} className={`pill pill-${p.side} ${step?.n === p.of && step.res === p.side ? 'is-lit' : ''}`}>
+            <g key={i} transform={`translate(${p.x} ${p.y})`} className={`pill pill-${p.side} ${step?.n === p.of && step.res === p.side && !deciding ? 'is-lit' : ''}`}>
               <rect x={-p.text.length * 4.200 - 10} y="-11" width={p.text.length * 8.400 + 20} height="22" rx="11" />
               <text textAnchor="middle" y="5">{p.text}</text>
             </g>
           ))}
-          {track.stations.map((s) => <Station key={s.id} station={s} state={stateOf(s.id)} round={s.kind === 'loop' ? roundOf(s.id) : 0} />)}
+          {track.stations.map((s) => <Station key={s.id} station={s} state={stateOf(s.id)} light={lightOf(s.id)} round={s.kind === 'loop' ? roundOf(s.id) : 0} />)}
           <g className="train">
             <g ref={(el) => { cars.current[2] = el }}>
               <path d="M-9-11h7v22h-7zM2-11h7v22H2z" fill="#1b2436" /><path d="M11 0h9" stroke="#1b2436" strokeWidth="3.500" />
@@ -305,6 +340,7 @@ export default function TrackMap({ map, steps, index, time, world }) {
         </g>
       </svg>
       <Weather world={world} />
+      {step?.check && !rushing && <Check key={index} ref={card} check={step.check} yes={step.res === 'yes'} checking={checking} />}
       {fit.small && (
         <button type="button" className="map-button" onClick={() => setWhole(!whole)}>
           <Icon name={whole ? 'next' : 'whole'} size={18} /> {whole ? 'Follow the train' : 'See all the track'}

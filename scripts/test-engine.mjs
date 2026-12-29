@@ -125,6 +125,28 @@ const last = circle.ops.filter((o) => o[0] === 'L')
 test('circles close up', Math.hypot(last[45][4], last[45][5]) < 0.5, JSON.stringify(last[45]))
 const lives = says(ride('lives = 3\nlives = lives - 1\nlives -= 1\nlives += 5\nlives = 2\nlives = 2')).join(' | ')
 test('says when a number goes down or up', /goes down from 3 to 2.*goes down from 2 to 1.*goes up from 1 to 6.*goes down from 6 to 2.*old value is gone/.test(lives), lives)
+// What the signal shows at a condition.
+const signal = (code, nth = 0) => {
+  const { q, join = '', parts } = ride(code).steps.filter((step) => step.check)[nth].check
+  return `${q} ${parts.map((p) => `${p.lfrom ? `${p.lfrom}=` : ''}${p.l}${p.op ? ` ${p.op} ${p.rfrom ? `${p.rfrom}=` : ''}${p.r}` : ''}:${p.ok}`).join(` ${join} `)}`
+}
+const signals = [
+  ['n = 3\nwhile n > 0:\n    n = 0', 0, 'Is 3 bigger than 0? n=3 > 0:true'],
+  ['n = 3\nwhile n > 0:\n    n = 0', 1, 'Is 0 bigger than 0? n=0 > 0:false'],
+  ['n = 7\nif n % 2 == 0:\n    pass', 0, 'Is 7 % 2 the same as 0? n % 2=1 == 0:false'],
+  ['bag = ["map"]\nif len(bag) >= 2:\n    pass\nelif "map" in bag:\n    pass', 1, 'Is "map" inside bag? "map" in bag=[\'map\']:true'],
+  ['a = 7\nb = 1\nif a > 5 and b > 5:\n    pass', 0, 'Is `7 > 5 and 1 > 5` true? a=7 > 5:true and b=1 > 5:false'],
+  ['a = 7\nb = 1\nif a > 5 or b > 5:\n    pass', 0, 'Is `7 > 5 or 1 > 5` true? a=7 > 5:true or b=1 > 5:null'],
+  ['sunny = True\nif not sunny:\n    pass', 0, 'Is `not True` true? not sunny=not True:false'],
+  ['while True:\n    break', 0, 'Is **True** true? True:true'],
+  ['def big(n):\n    print("once")\n    return n > 3\nif big(5):\n    pass', 0, 'Is `big(5)` true? big(5):true'],
+]
+for (const [code, nth, want] of signals) {
+  const got = signal(code, nth)
+  test(`signal shows ${want}`, got === want, got)
+}
+test('checking does not run code twice', ride(signals.at(-1)[0]).out === 'once\n')
+test('the question starts every answer', signals.every(([code]) => ride(code).steps.every((step) => !step.check || step.say.startsWith(step.check.q))))
 const seeds = [ride(RIDES.at(-1).code, [], 5), ride(RIDES.at(-1).code, [], 5)].map((r) => JSON.stringify(r.steps.at(-1).frames))
 test('same seed, same secret', seeds[0] === seeds[1])
 

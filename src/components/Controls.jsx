@@ -1,10 +1,11 @@
 import { Icon } from './icons.jsx'
 
+// `ms` is how long the train spends on each stop.
 export const SPEEDS = [
-  { name: 'Slow', ms: 2400 },
-  { name: 'Normal', ms: 1600 },
-  { name: 'Fast', ms: 420 },
-  { name: 'Rocket', ms: 40 },
+  { name: 'Slow', ms: 4500 },
+  { name: 'Normal', ms: 2800 },
+  { name: 'Fast', ms: 1200 },
+  { name: 'Rocket', ms: 100 },
 ]
 
 export default function Controls({ steps, index, playing, speed, onSeek, onPlay, onSpeed }) {

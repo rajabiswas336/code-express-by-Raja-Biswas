@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { checkCode, rideCode, startEngine } from './engine.js'
 import { RIDES } from './rides.js'
+import giast from './assets/giast-logo.webp'
 import { useKept } from './lib/keep.js'
 import { parcelsAt } from './lib/parcels.js'
 import { play, setSound } from './lib/sound.js'
@@ -34,11 +35,12 @@ const BLOCKS = [
 
 const sameOr = (old, fresh) => (JSON.stringify(old) === JSON.stringify(fresh) ? old : fresh)
 
-// How long things take at each speed. Slow and Normal leave time to watch the values fly.
+// How long things take at each speed. All but Rocket leave time to watch the values fly. At a
+// condition the train waits longer: first the signal checks (until `verdict`), then it shows the answer.
 function timing(ms) {
-  if (ms < 1000) return { drive: ms * 0.75, leave: 0, fly: 0 }
-  const drive = Math.min(ms * 0.42, 900)
-  return { drive, leave: drive * 0.7, fly: ms * 0.27 }
+  if (ms < 1000) return { drive: ms * 0.75, leave: 0, fly: 0, verdict: 0, wait: ms }
+  const drive = Math.min(ms * 0.38, 1600)
+  return { drive, leave: drive * 0.7, fly: ms * 0.27, verdict: drive + ms * 0.5, wait: drive + ms }
 }
 const isCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -73,10 +75,13 @@ export default function App() {
   const asking = step?.k === 'ask'
   const rushing = playing && speed === ROCKET
   const ms = SPEEDS[speed].ms
-  const { drive, leave, fly } = timing(ms)
+  const { drive, leave, fly, verdict, wait } = timing(ms)
 
   // Values only fly when the train moves on by one stop. Jumping about shows the answer straight away.
-  const parcels = useMemo(() => (run && fly && landed === index - 1 && !isCalm() ? parcelsAt(run, index) : null), [run, index, landed, fly])
+  const fresh = Boolean(run && fly && landed === index - 1)
+  const parcels = useMemo(() => (fresh && !isCalm() ? parcelsAt(run, index) : null), [run, index, fresh])
+  const checking = fresh && Boolean(step?.check)
+  const aloud = reading && speed < 2
 
   useEffect(() => { startEngine(setEngine) }, [])
   useLayoutEffect(() => { document.documentElement.dataset.world = world }, [world])
@@ -154,34 +159,45 @@ export default function App() {
 
   const answer = (text) => send([...run.answers, text], run.seed)
 
-  // The clock: wait at each stop, or until the sentence has been read out.
+  // The values have arrived, or the signal has made up its mind.
+  const settle = () => {
+    setLanded(index)
+    if (checking) play(step.res)
+    else if (parcels?.print) play('ding')
+    else if (parcels?.put.length) play('pop')
+  }
+
+  // The clock: wait at each stop, or until the sentence has been read out. At a condition the voice
+  // asks the question first, and the signal changes when it has finished asking.
   useEffect(() => {
     if (!run || !step) return undefined
     let live = true
     let timer
-    const aloud = reading && speed < 2
-    const next = () => { if (live) setIndex((i) => Math.min(i + 1, last)) }
+    const next = () => { if (live) { setLanded(index); setIndex(Math.min(index + 1, last)) } }
     const mark = `${run.seed}/${run.answers.length}/${index}`
     if (playing && index >= last) setPlaying(false)
-    else if (playing && aloud) speak(step.say, () => { timer = setTimeout(next, 300) })
-    else if (playing) timer = setTimeout(next, ms)
+    else if (playing && aloud) {
+      const read = (text) => speak(text, () => { timer = setTimeout(next, 300) })
+      if (checking) speak(step.check.q, () => { if (live) { settle(); read(step.say.slice(step.check.q.length)) } })
+      else read(step.say)
+    } else if (playing) timer = setTimeout(next, step.check ? wait : ms)
     if (!(playing && index < last) && aloud && spoken.current !== mark) speak(run.error && step.k === 'error' ? `${run.error.say} ${run.error.hint}` : step.say)
     spoken.current = mark
     return () => { live = false; clearTimeout(timer) }
+    // `checking` ends in the middle of a stop, and that must not start the clock again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run, step, index, last, playing, ms, reading, speed])
 
   useEffect(() => { if (!playing) hush() }, [playing])
 
   useEffect(() => {
     if (!run) return undefined
-    if (!parcels) { setLanded(index); return undefined }
-    const timer = setTimeout(() => {
-      setLanded(index)
-      if (parcels.print) play('ding')
-      else if (parcels.put.length) play('pop')
-    }, leave + fly)
+    if (!parcels && !checking) { setLanded(index); return undefined }
+    if (checking && playing && aloud) return undefined
+    const timer = setTimeout(settle, checking ? verdict : leave + fly)
     return () => clearTimeout(timer)
-  }, [run, index, parcels, leave, fly])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run, index, parcels, checking, playing, aloud, ms])
 
   // Noises, and a stamp when the mission is done.
   useEffect(() => {
@@ -205,7 +221,11 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [party])
 
-  const seek = (to) => { setPlaying(false); setIndex(Math.max(0, Math.min(last, to))) }
+  const seek = (to) => {
+    setPlaying(false)
+    if (to === index + 1) setLanded(index) // one stop on: finish here, so the next stop plays in full
+    setIndex(Math.max(0, Math.min(last, to)))
+  }
   const toggle = () => {
     if (!run || asking) return
     if (!playing && index === last) setIndex(0)
@@ -256,6 +276,7 @@ export default function App() {
     <div className="app" style={{ '--drive': `${drive}ms` }}>
       <Sky world={world} />
       <header className="top">
+        <img className="giast" src={giast} width="900" height="325" alt="GIAST, Global Institute for Advanced Science and Technology" />
         <h1><Logo /> Code Express</h1>
         <nav aria-label="Main">
           <button type="button" className="button is-yellow" onClick={() => setDialog('rides')}><Icon name="ticket" /> Pick a ride</button>
@@ -301,9 +322,9 @@ export default function App() {
         </div>
 
         <div className="stage">
-          <Narrator state={engine} step={cheer ? { ...step, say: cheer } : step} error={problem} rushing={rushing && !asking && index < last} asking={asking && !busy} thinking={thinking} cheering={winning} onAnswer={answer} />
+          <Narrator state={engine} step={cheer ? { ...step, say: cheer } : step} error={problem} rushing={rushing && !asking && index < last} asking={asking && !busy} thinking={thinking} checking={checking} cheering={winning} onAnswer={answer} />
           <div className={`scenery ${drawing ? 'has-paper' : ''}`}>
-            <TrackMap map={run?.map || map} steps={run?.steps} index={index} time={drive} world={world} />
+            <TrackMap map={run?.map || map} steps={run?.steps} index={index} time={drive} world={world} checking={checking} deciding={fresh && Boolean(step?.res)} rushing={rushing} />
             {drawing && <Paper ops={run?.ops || []} steps={run?.steps} index={index} ms={playing ? ms : 700} />}
           </div>
           <div className="shelves">

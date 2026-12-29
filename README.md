@@ -4,6 +4,7 @@ A Python visualizer for children. They write real Python, press **Go!**, and a l
 through the code line by line. It runs in the browser: no accounts, no server, no tracking.
 
 - **Track map**: every line is a station, a loop is a loop of track, `if` is a switch, a function is its own short line.
+- **Signals**: at `if` and `while` the train stops, compares both sides, shows True or False, and lights up the track it will take.
 - **Boxes**: what the program remembers. Lists are trains with numbered wagons.
 - **Board**: what the program prints.
 - **Paper**: what `turtle` draws.

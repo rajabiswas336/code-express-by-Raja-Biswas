@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import giast from '../assets/giast-logo.webp'
 import { GROUPS, RIDES } from '../rides.js'
 import { Rich } from '../lib/words.jsx'
 import { Icon } from './icons.jsx'
@@ -87,6 +88,7 @@ export function HelpDialog({ onClose }) {
         {HOW.map(([word, text]) => <li key={word}><strong>{word}</strong><p><Rich text={text} /></p></li>)}
       </ol>
       <div className="grown-ups">
+        <img className="giast" src={giast} width="900" height="325" alt="GIAST, Global Institute for Advanced Science and Technology" />
         <h3>For grown-ups</h3>
         <p>This is real Python 3, running inside the browser. There are no accounts, no ads and no tracking. Programs, stamps and saved work stay on this computer.</p>
         <p>Keyboard: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to go, <kbd>Space</kbd> to play or pause, <kbd>←</kbd> <kbd>→</kbd> to move one stop.</p>
