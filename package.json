@@ -1,0 +1,34 @@
+{
+  "name": "code-express",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "copy-python": "node scripts/copy-python.mjs",
+    "predev": "npm run copy-python",
+    "dev": "vite",
+    "prebuild": "npm run copy-python",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node scripts/test-engine.mjs"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/atkinson-hyperlegible-mono": "^6.0.0",
+    "@fontsource/andika": "^6.0.1",
+    "@fontsource/lilita-one": "^6.0.0",
+    "@lezer/highlight": "^1.2.5",
+    "pyodide": "^314.0.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
+  }
+}

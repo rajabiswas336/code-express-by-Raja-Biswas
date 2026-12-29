@@ -1,0 +1,4 @@
+node_modules
+dist
+# Copied from node_modules/pyodide by scripts/copy-python.mjs
+public/pyodide
